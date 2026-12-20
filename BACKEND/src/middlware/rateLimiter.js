@@ -7,8 +7,8 @@ const rateLimiter = async (req,res,next)=>{
 
         next();
         } catch (error) {
-        console.log("Rate limit error", error);
-        next(error);
+        console.error("Rate limiter error, allowing request through:", error);
+        next(); // fail open: allow request if rate limiter itself fails
     }
 }
 

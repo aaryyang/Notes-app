@@ -2,6 +2,7 @@ import express from "express"; //type: module
 import cors from "cors";
 // const express = require("express"); //type: commonjs
 import path from "path";
+import { fileURLToPath } from "node:url";
 
 import notesRoutes from "./routes/notesRoutes.js";
 import {connectDB} from "./config/db.js";
@@ -12,7 +13,7 @@ dotenv.config();
 
 const app = express();
 
-const __dirname= path.resolve()
+const frontendDist = fileURLToPath(new URL("../../FRONTEND/dist/", import.meta.url));
 
 //middleware
 if(process.env.NODE_ENV !== "production"){
@@ -35,10 +36,10 @@ app.use(rateLimiter);
 app.use("/api/notes", notesRoutes);
 
 if(process.env.NODE_ENV === "production"){
-    app.use(express.static(path.join(__dirname,"../FRONTEND/dist")));
+    app.use(express.static(frontendDist));
 
     app.get("*",(req,res)=>{
-        res.sendFile(path.join(__dirname,"../FRONTEND","dist","index.html"));
+        res.sendFile(path.join(frontendDist, "index.html"));
     })
 }
 
