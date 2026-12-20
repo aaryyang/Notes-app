@@ -1,85 +1,117 @@
-# Notes App (MERN Stack)
+# ThinkBoard
 
-A full-stack note-taking application built with the MERN stack (MongoDB, Express, React, Node.js). This project allows users to create, view, update, and delete notes with a modern, responsive UI.
+ThinkBoard is a shared notes board for keeping reminders, meeting details and ideas in one place. Write a note, find it on the board, update it as plans change and delete it when the work is done. MongoDB stores notes across browser sessions.
 
----
+[GitHub repository](https://github.com/aaryyang/Notes-app) · [Runnable demo](./demo.mjs) · [Code0 development notes](#development-with-code0)
 
-## Features
-- Create, read, update, and delete notes
-- Responsive and modern UI (Tailwind CSS + DaisyUI)
-- RESTful API with Express.js
-- MongoDB for persistent storage
-- Rate limiting with Upstash Redis
-- Toast notifications for user feedback
+**Use sample data only.** Everyone who can reach the API can read, change and delete every note.
 
----
+## Quick demonstration
 
-## Tech Stack
-- **Frontend:** React, Tailwind CSS, DaisyUI, React Router, Axios
-- **Backend:** Node.js, Express.js, MongoDB (Mongoose), Upstash Redis, dotenv
+After installing dependencies, run `node demo.mjs` from the repository root. It exercises the real controllers and Mongoose document validation with temporary in-memory storage. No database credentials are needed for this mode.
 
----
+| Action | Expected result |
+| --- | --- |
+| Create a reminder with the text “Bring slides” | The controller returns 201 and a note ID |
+| Read the note and list the board | Both responses include the new note |
+| Change the text to “Bring slides and projector” | A separate read returns the updated text |
+| Delete the demo note | The final list excludes its ID |
 
-## Getting Started
+With the backend running against a test database, run `node demo.mjs --live` to repeat the workflow over HTTP. It creates a real note and attempts to delete only that note, even if an intermediate check fails. If interrupted, look for a title starting with `Demo` followed by a timestamp.
 
-### Prerequisites
-- Node.js (v16+ recommended)
-- MongoDB Atlas account (or local MongoDB)
-- Upstash Redis account (for rate limiting)
+## Setup
 
-### Installation
+Use Node.js 22, npm, a MongoDB database (local or Atlas) and an Upstash Redis database with REST credentials.
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/your-username/Notes-app.git
-   cd Notes-app
-   ```
+```sh
+git clone https://github.com/aaryyang/Notes-app.git
+cd Notes-app
+npm ci --prefix BACKEND
+npm ci --prefix FRONTEND
+```
 
-2. **Install dependencies:**
-   ```bash
-   npm install --prefix BACKEND
-   npm install --prefix FRONTEND
-   ```
+Create `BACKEND/.env` locally. Replace the sample values and keep credentials out of Git.
 
-3. **Set up environment variables:**
-   - In `BACKEND/.env`:
-     ```env
-     MONGO_URI=your_mongodb_connection_string
-     UPSTASH_REDIS_REST_URL=your_upstash_redis_url
-     UPSTASH_REDIS_REST_TOKEN=your_upstash_redis_token
-     ```
+```dotenv
+MONGO_URI=mongodb://127.0.0.1:27017/thinkboard
+UPSTASH_REDIS_REST_URL=https://your-database.upstash.io
+UPSTASH_REDIS_REST_TOKEN=replace_with_your_rest_token
+```
 
-4. **Run the app locally:**
-   - Start backend:
-     ```bash
-     npm run dev --prefix BACKEND
-     ```
-   - Start frontend (in a new terminal):
-     ```bash
-     npm run dev --prefix FRONTEND
-     ```
+Start MongoDB if using the local URI. From the project root, run each command in a separate terminal.
 
----
+```sh
+npm run dev --prefix BACKEND
+```
 
-## Usage
-- Visit the home page to view all notes
-- Click "Create New Note" to add a note
-- Click on a note to view or edit
-- Delete notes as needed
+```sh
+npm run dev --prefix FRONTEND
+```
 
----
+Open [ThinkBoard](http://localhost:5173). Express listens on port 5001 after MongoDB connects. Keep Vite on port 5173 because development CORS allows that exact origin.
 
-## Deployment
-- You can deploy this app on Render, Vercel, or any platform that supports Node.js and static site hosting.
-- Make sure to set environment variables in your deployment settings.
+### Try the browser workflow
 
----
+1. Choose **New Note**. Try submitting a blank field to see the validation message.
+2. Enter a title and content, then select **Create Note**. The newest note appears first.
+3. Open the card, edit the content and select **Save Changes**. Refresh and reopen the card to check persistence.
+4. Select the trash icon. Cancel once to keep the note, then confirm to remove it.
+
+### Production build
+
+From the root on macOS or Linux, build the client and serve it through Express.
+
+```sh
+npm run build --prefix FRONTEND
+NODE_ENV=production npm start
+```
+
+Open [the production build](http://localhost:5001). Express serves `FRONTEND/dist` and returns its HTML entry point for browser routes such as `/create`.
+
+## Architecture
+
+| Layer | Responsibility |
+| --- | --- |
+| [React client](./FRONTEND/src) | React Router handles the board, creation form and note editor. Tailwind CSS and daisyUI style the interface. React Hot Toast reports outcomes. |
+| [Axios client](./FRONTEND/src/lib/axios.js) | Uses the local Express API during development and same-origin `/api` in production. |
+| [Express server](./BACKEND/src/server.js) | Parses JSON, applies the Upstash limiter and routes requests to [note controllers](./BACKEND/src/controllers/notesController.js). |
+| [Mongoose model](./BACKEND/src/models/Note.js) | Defines required title and content strings and adds creation and update timestamps in MongoDB. |
+
+## API
+
+POST and PUT accept JSON such as `{"title":"Meeting","content":"Bring slides"}`. Use the returned `_id` in place of `:id`.
+
+| Method | Path | Successful response |
+| --- | --- | --- |
+| GET | `/api/notes` | 200 with an array sorted by creation time, newest first |
+| POST | `/api/notes` | 201 with the saved note |
+| GET | `/api/notes/:id` | 200 with one note |
+| PUT | `/api/notes/:id` | 200 with the updated note |
+| DELETE | `/api/notes/:id` | 200 with a confirmation message |
+
+## Development with Code0
+
+The [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) assisted with debugging and testing. Each suggested change was checked against a separate source of evidence.
+
+| Activity | Code0 assistance | Verification and outcome |
+| --- | --- | --- |
+| Production assets | Traced the Express static path after switching to ES modules. | Comparing the resolved path with the Vite output exposed an extra `BACKEND` directory. Both static serving and the browser fallback now use the same verified build directory. |
+| Rate limiting | Separated quota exhaustion from Redis connection errors. | A simulated rejection returned 429. Reviewing the error branch confirmed that an outage permits requests. Live Redis enforcement remains unverified. |
+| API testing | Investigated why local checks could not confirm the notes response. | The developer identified that `curl -I` sends HEAD. The demo uses GET, parses JSON in live mode and checks note IDs and edited content. |
+| CRUD regression check | Built a repeatable workflow that can run without external services. | A separate read after editing and a list after deletion confirmed the expected controller results in memory. |
+
+## Verification and limitations
+
+Run `npm run lint --prefix FRONTEND`, `npm run build --prefix FRONTEND` and `node demo.mjs` from the root. All three passed locally. A separate schema check rejected missing title and content. Browser interaction, real MongoDB persistence and live HTTP 429 responses still need verification.
+
+- The limiter shares one sliding window of 100 requests per 60 seconds across clients. It also runs before production static assets. A Redis outage temporarily removes that protection.
+- Forms reject whitespace-only fields. Direct API updates lack equivalent validation. Invalid IDs and some validation failures can return 500.
+- A missing note can trigger a second response after a 404. The editor can render without a loaded note, and the creation form assumes network errors include an HTTP response.
 
 ## Credits
-- Built with help from [freeCodeCamp.org](https://www.freecodecamp.org/)
-- Thanks to MongoDB Atlas, Upstash, Tailwind CSS, and DaisyUI
 
----
+Built with guidance from [freeCodeCamp](https://www.freecodecamp.org/).
 
 ## License
+
 MIT
