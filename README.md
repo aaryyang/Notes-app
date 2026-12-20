@@ -19,6 +19,28 @@ After installing dependencies, run `node demo.mjs` from the repository root. It 
 
 With the backend running against a test database, run `node demo.mjs --live` to repeat the workflow over HTTP. It creates a real note and attempts to delete only that note, even if an intermediate check fails. If interrupted, look for a title starting with `Demo` followed by a timestamp.
 
+## Application Screenshots
+
+### Dashboard
+![ThinkBoard dashboard with two notes and a New Note button](screenshots/dashboard.png)
+
+### Create Note
+![Create New Note form with empty title and content fields and a Create Note button](screenshots/create-note.png)
+
+### Edit Note
+![Edit Note form](screenshots/edit-note.png)
+
+### Delete Note
+![Success message after deleting Test2, with Test remaining on the board](screenshots/delete-note.png)
+
+### MongoDB Atlas
+![Atlas showing the remaining Test note and its creation and update timestamps](screenshots/mongodb-atlas.png)
+
+### API Testing with Code0
+The VS Code terminal shows `GET /api/notes` returning `200 OK` and a JSON array. The note ID matches the Atlas document shown above. The two captures show different versions of the note.
+
+![Code0 debugging plan and API testing guidance alongside the curl response](screenshots/code0-usage.png)
+
 ## Setup
 
 Use Node.js 22, npm, a MongoDB database (local or Atlas) and an Upstash Redis database with REST credentials.
@@ -102,7 +124,7 @@ The [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemNam
 
 ## Verification and limitations
 
-Run `npm run lint --prefix FRONTEND`, `npm run build --prefix FRONTEND` and `node demo.mjs` from the root. All three passed locally. A separate schema check rejected missing title and content. Browser interaction, real MongoDB persistence and live HTTP 429 responses still need verification.
+Run `npm run lint --prefix FRONTEND`, `npm run build --prefix FRONTEND` and `node demo.mjs` from the root. All three passed locally. A separate schema check rejected missing title and content. The [screenshots](#application-screenshots) document manual browser testing, a stored MongoDB note and a successful API read. The full live demo and live HTTP 429 response remain unverified.
 
 - The limiter shares one sliding window of 100 requests per 60 seconds across clients. It also runs before production static assets. A Redis outage temporarily removes that protection.
 - Forms reject whitespace-only fields. Direct API updates lack equivalent validation. Invalid IDs and some validation failures can return 500.
